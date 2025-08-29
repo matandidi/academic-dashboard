@@ -377,6 +377,300 @@ const useCurriculum = () => {
     return context;
 };
 
+// --- ANALYTICS DASHBOARD COMPONENT ---
+
+const AnalyticsDashboard = () => {
+    const { curriculum, summary, progressHistory } = useCurriculum();
+    
+    // Calculate advanced metrics
+    const calculateMetrics = () => {
+        const totalCourses = curriculum.courses.length;
+        const completedCourses = curriculum.courses.filter(c => c.status === 'completed' || c.status === 'exempt').length;
+        const remainingCourses = totalCourses - completedCourses;
+        
+        // Calculate completion rate by year
+        const yearStats = Array.from({length: 4}, (_, i) => {
+            const year = i + 1;
+            const yearCourses = curriculum.courses.filter(c => c.year === year);
+            const yearCompleted = yearCourses.filter(c => c.status === 'completed' || c.status === 'exempt').length;
+            return {
+                year,
+                total: yearCourses.length,
+                completed: yearCompleted,
+                percentage: yearCourses.length > 0 ? Math.round((yearCompleted / yearCourses.length) * 100) : 0
+            };
+        });
+        
+        // Calculate velocity (courses per month)
+        let velocity = 0;
+        if (progressHistory.length >= 2) {
+            const firstEntry = progressHistory[0];
+            const lastEntry = progressHistory[progressHistory.length - 1];
+            const monthsDiff = Math.max(1, (lastEntry.timestamp - firstEntry.timestamp) / (1000 * 60 * 60 * 24 * 30));
+            const coursesCompleted = lastEntry.completedCredits - firstEntry.completedCredits;
+            velocity = Math.round((coursesCompleted / monthsDiff) * 10) / 10; // Round to 1 decimal
+        }
+        
+        // Estimate time to completion
+        let estimatedMonthsToComplete = 0;
+        if (velocity > 0) {
+            const remainingCredits = summary.totalCredits - summary.completedCredits;
+            estimatedMonthsToComplete = Math.ceil(remainingCredits / velocity);
+        }
+        
+        // Calculate stress level (courses per semester)
+        const currentLoad = curriculum.courses.filter(c => c.status === 'scheduled').length;
+        const stressLevel = currentLoad > 6 ? 'גבוה' : currentLoad > 4 ? 'בינוני' : 'נמוך';
+        const stressColor = currentLoad > 6 ? '#ff3b30' : currentLoad > 4 ? '#ff8800' : '#28cd41';
+        
+        return {
+            totalCourses,
+            completedCourses,
+            remainingCourses,
+            yearStats,
+            velocity,
+            estimatedMonthsToComplete,
+            currentLoad,
+            stressLevel,
+            stressColor
+        };
+    };
+    
+    const metrics = calculateMetrics();
+    
+    return (
+        <motion.section 
+            style={styles.analyticsSection}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.3 }}
+        >
+            <h2 style={styles.sectionTitle}>אנליטיקה מתקדמת</h2>
+            
+            <div style={styles.analyticsGrid}>
+                {/* Key Metrics */}
+                <div style={styles.analyticsCard}>
+                    <h3 style={styles.cardTitle}>מדדי ביצועים</h3>
+                    <div style={styles.metricsGrid}>
+                        <div style={styles.metricItem}>
+                            <div style={styles.metricValue}>{metrics.velocity}</div>
+                            <div style={styles.metricLabel}>נק״ז לחודש</div>
+                        </div>
+                        <div style={styles.metricItem}>
+                            <div style={styles.metricValue}>{metrics.estimatedMonthsToComplete || '?'}</div>
+                            <div style={styles.metricLabel}>חודשים לסיום</div>
+                        </div>
+                        <div style={styles.metricItem}>
+                            <div style={{...styles.metricValue, color: metrics.stressColor}}>{metrics.currentLoad}</div>
+                            <div style={styles.metricLabel}>עומס נוכחי</div>
+                        </div>
+                    </div>
+                </div>
+                
+                {/* Year Progress */}
+                <div style={styles.analyticsCard}>
+                    <h3 style={styles.cardTitle}>התקדמות לפי שנים</h3>
+                    <div style={styles.yearProgressGrid}>
+                        {metrics.yearStats.map(year => (
+                            <div key={year.year} style={styles.yearProgressItem}>
+                                <div style={styles.yearLabel}>שנה {year.year}</div>
+                                <div style={styles.yearProgressBar}>
+                                    <div 
+                                        style={{
+                                            ...styles.yearProgressFill,
+                                            width: `${year.percentage}%`,
+                                            backgroundColor: year.percentage === 100 ? '#28cd41' : '#0066cc'
+                                        }}
+                                    />
+                                </div>
+                                <div style={styles.yearProgressText}>
+                                    {year.completed}/{year.total} ({year.percentage}%)
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                
+                {/* Recommendations */}
+                <div style={styles.analyticsCard}>
+                    <h3 style={styles.cardTitle}>המלצות</h3>
+                    <div style={styles.recommendationsList}>
+                        {metrics.stressLevel === 'גבוה' && (
+                            <div style={styles.recommendation}>
+                                <span style={styles.recommendationIcon}>⚠️</span>
+                                <span>עומס גבוה - שקול לדחות חלק מהקורסים</span>
+                            </div>
+                        )}
+                        {metrics.velocity < 3 && progressHistory.length > 2 && (
+                            <div style={styles.recommendation}>
+                                <span style={styles.recommendationIcon}>📈</span>
+                                <span>קצב לימודים איטי - שקול להגביר את הקצב</span>
+                            </div>
+                        )}
+                        {metrics.yearStats.some(y => y.year <= 2 && y.percentage < 80) && (
+                            <div style={styles.recommendation}>
+                                <span style={styles.recommendationIcon}>🎯</span>
+                                <span>השלם קורסי יסוד קודם למעבר לשנים מתקדמות</span>
+                            </div>
+                        )}
+                        {metrics.estimatedMonthsToComplete > 0 && metrics.estimatedMonthsToComplete <= 6 && (
+                            <div style={styles.recommendation}>
+                                <span style={styles.recommendationIcon}>🎉</span>
+                                <span>כמעט סיימת! עוד {metrics.estimatedMonthsToComplete} חודשים</span>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+        </motion.section>
+    );
+};
+
+// --- PREREQUISITES GRAPH COMPONENT ---
+
+const PrerequisitesGraph = () => {
+    const { curriculum } = useCurriculum();
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    const drawGraph = () => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        
+        // Clear canvas
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const courses = curriculum.courses;
+        const nodes: { [key: string]: { x: number; y: number; course: Course } } = {};
+        
+        // Position courses by year and semester
+        const padding = 60;
+        const nodeRadius = 25;
+        const yearSpacing = 200;
+        const semesterSpacing = 150;
+        
+        // Create nodes positioned by year/semester
+        courses.forEach((course, index) => {
+            const yearIndex = course.year - 1;
+            const semesterIndex = course.semester === 'א' ? 0 : course.semester === 'ב' ? 1 : 0.5;
+            
+            const coursesInSemester = courses.filter(c => c.year === course.year && c.semester === course.semester);
+            const courseIndexInSemester = coursesInSemester.findIndex(c => c.code === course.code);
+            
+            nodes[course.code] = {
+                x: padding + yearIndex * yearSpacing + (semesterIndex * 100),
+                y: padding + courseIndexInSemester * 70 + Math.random() * 20,
+                course
+            };
+        });
+        
+        // Draw connections (prerequisites)
+        ctx.strokeStyle = 'rgba(107, 114, 126, 0.4)';
+        ctx.lineWidth = 2;
+        
+        courses.forEach(course => {
+            if (course.prereqCodes.length > 0) {
+                const targetNode = nodes[course.code];
+                
+                course.prereqCodes.forEach(prereqCode => {
+                    const sourceNode = nodes[prereqCode];
+                    if (sourceNode && targetNode) {
+                        // Draw arrow
+                        ctx.beginPath();
+                        ctx.moveTo(sourceNode.x + nodeRadius, sourceNode.y);
+                        ctx.lineTo(targetNode.x - nodeRadius, targetNode.y);
+                        ctx.stroke();
+                        
+                        // Draw arrowhead
+                        const angle = Math.atan2(targetNode.y - sourceNode.y, targetNode.x - sourceNode.x);
+                        const arrowLength = 10;
+                        ctx.beginPath();
+                        ctx.moveTo(targetNode.x - nodeRadius, targetNode.y);
+                        ctx.lineTo(
+                            targetNode.x - nodeRadius - arrowLength * Math.cos(angle - Math.PI / 6),
+                            targetNode.y - arrowLength * Math.sin(angle - Math.PI / 6)
+                        );
+                        ctx.moveTo(targetNode.x - nodeRadius, targetNode.y);
+                        ctx.lineTo(
+                            targetNode.x - nodeRadius - arrowLength * Math.cos(angle + Math.PI / 6),
+                            targetNode.y - arrowLength * Math.sin(angle + Math.PI / 6)
+                        );
+                        ctx.stroke();
+                    }
+                });
+            }
+        });
+        
+        // Draw nodes
+        Object.values(nodes).forEach(({ x, y, course }) => {
+            const statusInfo = statusMap[course.status];
+            
+            // Get computed color values
+            const colors = {
+                completed: '#0066cc',
+                scheduled: '#004499', 
+                exempt: '#ff8800',
+                remaining: '#666666'
+            };
+            
+            // Node circle
+            ctx.fillStyle = colors[course.status];
+            ctx.beginPath();
+            ctx.arc(x, y, nodeRadius, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Node border
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Course code text
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(course.code, x, y - 3);
+            
+            // Status icon
+            ctx.font = '12px sans-serif';
+            ctx.fillText(statusInfo.icon, x, y + 8);
+        });
+    };
+
+    useEffect(() => {
+        drawGraph();
+    }, [curriculum]);
+
+    return (
+        <motion.section 
+            style={styles.graphSection}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+        >
+            <h2 style={styles.sectionTitle}>מפת דרישות קדם</h2>
+            <div style={styles.graphContainer}>
+                <canvas
+                    ref={canvasRef}
+                    width={800}
+                    height={500}
+                    style={styles.graphCanvas}
+                />
+                <div style={styles.graphLegend}>
+                    {Object.entries(statusMap).map(([key, { label, color, icon }]) => (
+                        <div key={key} style={styles.legendItem}>
+                            <div style={{...styles.legendColor, backgroundColor: color}}>{icon}</div>
+                            <span style={styles.legendLabel}>{label}</span>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        </motion.section>
+    );
+};
+
 // --- UI COMPONENTS ---
 
 const RadialProgressBar = ({ value, label, size = 140 }: { value: number, label: string, size?: number }) => {
@@ -703,9 +997,28 @@ const CourseCard = ({ course }: { course: Course }) => {
 };
 
 const ProgressChart = () => {
-    const { progressHistory } = useCurriculum();
+    const { progressHistory, summary } = useCurriculum();
     const chartRef = useRef<HTMLCanvasElement>(null);
     const chartInstance = useRef<Chart | null>(null);
+
+    // Calculate projected completion date
+    const calculateProjectedCompletion = () => {
+        if (progressHistory.length < 2) return null;
+        
+        const recentHistory = progressHistory.slice(-3);
+        const avgCreditsPerPeriod = recentHistory.reduce((acc, entry, i) => {
+            if (i === 0) return acc;
+            return acc + (entry.completedCredits - recentHistory[i-1].completedCredits);
+        }, 0) / Math.max(1, recentHistory.length - 1);
+        
+        const remainingCredits = summary.totalCredits - summary.completedCredits;
+        const periodsToComplete = Math.ceil(remainingCredits / Math.max(1, avgCreditsPerPeriod));
+        
+        const lastEntry = progressHistory[progressHistory.length - 1];
+        const projectedDate = new Date(lastEntry.timestamp + (periodsToComplete * 90 * 24 * 60 * 60 * 1000)); // Assuming 90 days per period
+        
+        return projectedDate;
+    };
 
     useEffect(() => {
         if (chartRef.current && progressHistory.length > 1) {
@@ -713,42 +1026,141 @@ const ProgressChart = () => {
                 chartInstance.current.destroy();
             }
 
-            const computedStyles = getComputedStyle(document.documentElement);
-            const secondaryTextColor = computedStyles.getPropertyValue('--text-secondary-color').trim();
-            const borderColor = computedStyles.getPropertyValue('--border-color').trim();
-            const fontFamily = computedStyles.getPropertyValue('--font-family').trim();
-
             const ctx = chartRef.current.getContext('2d');
             if (ctx) {
+                const projectedDate = calculateProjectedCompletion();
+                const chartData = {
+                    labels: progressHistory.map(entry => entry.timestamp),
+                    datasets: [
+                        { 
+                            label: 'נקודות זכות', 
+                            data: progressHistory.map(entry => entry.completedCredits), 
+                            borderColor: '#0066cc', 
+                            backgroundColor: 'rgba(0, 102, 204, 0.1)', 
+                            tension: 0.4, 
+                            fill: true,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        },
+                        { 
+                            label: 'קורסי בחירה', 
+                            data: progressHistory.map(entry => entry.completedElective), 
+                            borderColor: '#ff8800', 
+                            backgroundColor: 'rgba(255, 136, 0, 0.1)', 
+                            tension: 0.4, 
+                            fill: true,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        },
+                        { 
+                            label: 'קורסי אנגלית', 
+                            data: progressHistory.map(entry => entry.completedEnglish), 
+                            borderColor: '#004499', 
+                            backgroundColor: 'rgba(0, 68, 153, 0.1)', 
+                            tension: 0.4, 
+                            fill: true,
+                            pointRadius: 4,
+                            pointHoverRadius: 6
+                        },
+                    ],
+                };
+
+                // Add projection line if available
+                if (projectedDate) {
+                    chartData.datasets.push({
+                        label: 'תחזית השלמה',
+                        data: [
+                            { x: progressHistory[progressHistory.length - 1].timestamp, y: summary.completedCredits },
+                            { x: projectedDate.getTime(), y: summary.totalCredits }
+                        ],
+                        borderColor: 'rgba(102, 102, 102, 0.5)',
+                        backgroundColor: 'transparent',
+                        borderDash: [5, 5],
+                        tension: 0,
+                        fill: false,
+                        pointRadius: 0
+                    });
+                }
+
                 chartInstance.current = new Chart(ctx, {
                     type: 'line',
-                    data: {
-                        labels: progressHistory.map(entry => entry.timestamp),
-                        datasets: [
-                            { label: 'נקודות זכות', data: progressHistory.map(entry => entry.completedCredits), borderColor: 'var(--accent-color)', backgroundColor: 'rgba(0, 122, 255, 0.1)', tension: 0.3, fill: true },
-                            { label: 'קורסי בחירה', data: progressHistory.map(entry => entry.completedElective), borderColor: 'var(--completed-color)', backgroundColor: 'rgba(52, 199, 89, 0.1)', tension: 0.3, fill: true },
-                            { label: 'קורסי אנגלית', data: progressHistory.map(entry => entry.completedEnglish), borderColor: 'var(--exempt-color)', backgroundColor: 'rgba(255, 149, 0, 0.1)', tension: 0.3, fill: true },
-                        ],
-                    },
-                     options: {
+                    data: chartData,
+                    options: {
                         responsive: true,
                         maintainAspectRatio: false,
-                        plugins: { legend: { labels: { color: secondaryTextColor, font: { family: fontFamily } } } },
+                        interaction: {
+                            intersect: false,
+                            mode: 'index'
+                        },
+                        plugins: { 
+                            legend: { 
+                                labels: { 
+                                    color: 'var(--text-secondary)', 
+                                    font: { family: '-apple-system, BlinkMacSystemFont, sans-serif' },
+                                    usePointStyle: true
+                                } 
+                            },
+                            tooltip: {
+                                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                                titleColor: 'white',
+                                bodyColor: 'white',
+                                borderColor: 'var(--glass-border)',
+                                borderWidth: 1
+                            }
+                        },
                         scales: {
-                            x: { type: 'time', time: { unit: 'day' }, ticks: { color: secondaryTextColor, font: { family: fontFamily } }, grid: { color: borderColor } },
-                            y: { beginAtZero: true, ticks: { color: secondaryTextColor, font: { family: fontFamily } }, grid: { color: borderColor } },
+                            x: { 
+                                type: 'time', 
+                                time: { 
+                                    unit: 'day',
+                                    displayFormats: {
+                                        day: 'MMM dd'
+                                    }
+                                }, 
+                                ticks: { color: 'var(--text-secondary)' }, 
+                                grid: { color: 'rgba(0, 0, 0, 0.05)' } 
+                            },
+                            y: { 
+                                beginAtZero: true, 
+                                ticks: { color: 'var(--text-secondary)' }, 
+                                grid: { color: 'rgba(0, 0, 0, 0.05)' },
+                                max: summary.totalCredits + 5
+                            },
                         },
                     },
                 });
             }
         }
-    }, [progressHistory]);
+    }, [progressHistory, summary]);
+
+    const projectedDate = calculateProjectedCompletion();
 
     return (
-        <motion.section style={styles.chartSection} variants={{hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0 }}}>
-            <h2 style={styles.sectionTitle}>התקדמות לאורך זמן</h2>
+        <motion.section 
+            style={styles.chartSection} 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+        >
+            <div style={styles.chartHeader}>
+                <h2 style={styles.sectionTitle}>התקדמות לאורך זמן</h2>
+                {projectedDate && (
+                    <div style={styles.projectionInfo}>
+                        <span style={styles.projectionLabel}>תחזית סיום:</span>
+                        <span style={styles.projectionDate}>
+                            {projectedDate.toLocaleDateString('he-IL', { 
+                                year: 'numeric', 
+                                month: 'long' 
+                            })}
+                        </span>
+                    </div>
+                )}
+            </div>
             <div style={styles.chartContainer}>
-                {progressHistory.length > 1 ? <canvas ref={chartRef} /> : <div style={styles.emptyChartState}>שנו סטטוס של קורס כדי לראות את הגרף</div>}
+                {progressHistory.length > 1 ? 
+                    <canvas ref={chartRef} /> : 
+                    <div style={styles.emptyChartState}>שנו סטטוס של קורס כדי לראות את הגרף</div>
+                }
             </div>
         </motion.section>
     );
@@ -1161,6 +1573,8 @@ const App = () => {
                     </motion.div>
                 </AnimatePresence>
                 <ProgressChart />
+                <AnalyticsDashboard />
+                <PrerequisitesGraph />
                 <EventLog />
             </main>
             <div style={styles.toastContainer}>
@@ -1745,6 +2159,189 @@ const styles: { [key: string]: React.CSSProperties } = {
         transition: 'all var(--transition-fast)',
         backdropFilter: 'blur(4px)',
     },
+    
+    // Graph styles
+    graphSection: { 
+        width: '100%', 
+        marginTop: '3rem' 
+    },
+    graphContainer: {
+        background: 'var(--background-secondary)',
+        borderRadius: 'var(--radius-large)',
+        border: '1px solid var(--glass-border)',
+        boxShadow: 'var(--shadow-medium)',
+        padding: '2rem',
+        position: 'relative',
+        overflow: 'hidden'
+    },
+    graphCanvas: {
+        width: '100%',
+        height: 'auto',
+        maxWidth: '800px',
+        border: 'none',
+        borderRadius: 'var(--radius-medium)',
+        background: 'var(--background-primary)',
+    },
+    graphLegend: {
+        display: 'flex',
+        gap: '1.5rem',
+        marginTop: '1.5rem',
+        flexWrap: 'wrap' as const,
+        justifyContent: 'center'
+    },
+    legendItem: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem'
+    },
+    legendColor: {
+        width: '20px',
+        height: '20px',
+        borderRadius: '50%',
+        border: '2px solid var(--glass-border)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: '10px',
+        color: 'white',
+        fontWeight: 'bold'
+    },
+    legendLabel: {
+        fontSize: '0.9rem',
+        color: 'var(--text-secondary)',
+        fontWeight: 'var(--font-weight-medium)'
+    },
+    
+    // Enhanced Chart styles
+    chartHeader: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: '1.5rem',
+        flexWrap: 'wrap' as const,
+        gap: '1rem'
+    },
+    projectionInfo: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        background: 'var(--background-tertiary)',
+        padding: '0.5rem 1rem',
+        borderRadius: 'var(--radius-small)',
+        border: '1px solid var(--glass-border)'
+    },
+    projectionLabel: {
+        fontSize: '0.9rem',
+        color: 'var(--text-secondary)',
+        fontWeight: 'var(--font-weight-medium)'
+    },
+    projectionDate: {
+        fontSize: '0.9rem',
+        color: 'var(--text-primary)',
+        fontWeight: 'var(--font-weight-semibold)'
+    },
+    
+    // Analytics Dashboard styles
+    analyticsSection: {
+        width: '100%',
+        marginTop: '3rem'
+    },
+    analyticsGrid: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))',
+        gap: '2rem',
+        marginTop: '1.5rem'
+    },
+    analyticsCard: {
+        background: 'var(--background-secondary)',
+        borderRadius: 'var(--radius-large)',
+        border: '1px solid var(--glass-border)',
+        boxShadow: 'var(--shadow-medium)',
+        padding: '2rem',
+        transition: 'all var(--transition-medium)'
+    },
+    cardTitle: {
+        fontSize: '1.3rem',
+        fontWeight: 'var(--font-weight-semibold)',
+        color: 'var(--text-primary)',
+        margin: '0 0 1.5rem 0',
+        borderBottom: '2px solid var(--glass-border)',
+        paddingBottom: '0.75rem'
+    },
+    metricsGrid: {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(100px, 1fr))',
+        gap: '1.5rem'
+    },
+    metricItem: {
+        textAlign: 'center' as const
+    },
+    metricValue: {
+        fontSize: '2.2rem',
+        fontWeight: 'var(--font-weight-bold)',
+        color: 'var(--accent-primary)',
+        marginBottom: '0.25rem'
+    },
+    metricLabel: {
+        fontSize: '0.9rem',
+        color: 'var(--text-secondary)',
+        fontWeight: 'var(--font-weight-medium)'
+    },
+    yearProgressGrid: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem'
+    },
+    yearProgressItem: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '1rem'
+    },
+    yearLabel: {
+        fontSize: '0.95rem',
+        fontWeight: 'var(--font-weight-medium)',
+        color: 'var(--text-primary)',
+        minWidth: '60px'
+    },
+    yearProgressBar: {
+        flex: 1,
+        height: '12px',
+        background: 'var(--background-tertiary)',
+        borderRadius: 'var(--radius-full)',
+        overflow: 'hidden',
+        border: '1px solid var(--glass-border)'
+    },
+    yearProgressFill: {
+        height: '100%',
+        borderRadius: 'var(--radius-full)',
+        transition: 'all var(--transition-medium)'
+    },
+    yearProgressText: {
+        fontSize: '0.85rem',
+        color: 'var(--text-secondary)',
+        fontWeight: 'var(--font-weight-medium)',
+        minWidth: '80px',
+        textAlign: 'left' as const
+    },
+    recommendationsList: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '1rem'
+    },
+    recommendation: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.75rem',
+        padding: '0.75rem 1rem',
+        background: 'var(--background-tertiary)',
+        borderRadius: 'var(--radius-small)',
+        border: '1px solid var(--glass-border)',
+        fontSize: '0.9rem',
+        color: 'var(--text-primary)'
+    },
+    recommendationIcon: {
+        fontSize: '1.2rem'
+    }
 };
 
 const container = document.getElementById('root');
